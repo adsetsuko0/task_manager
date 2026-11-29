@@ -350,7 +350,7 @@ function createGroup() {
 
 
 function submitGroup() {
-    const name = document.getElementById('group-name').value;
+    const name = document.getElementById('group-name').value.trim();
     const priority = document.getElementById('group-priority').value;
     const limit = Number(document.getElementById('group-limit').value);
 
@@ -364,11 +364,10 @@ function submitGroup() {
         return;
     }
 
-    if (!limit) {
-        showToast('Limit is required!', 'error');
+    if (!Number.isInteger(limit) || limit < 1) {
+        showToast('Limit must be a positive integer!', 'error');
         return;
     }
-
 
     fetch('/groups/create/', {
         method: 'POST',
@@ -376,42 +375,52 @@ function submitGroup() {
             'Content-Type': 'application/json',
             'X-CSRFToken': getCSRFToken(),
         },
-        body: JSON.stringify({
-            name,
-            priority,
-            limit
-        })
+        body: JSON.stringify({ name, priority, limit })
     })
-    .then(res => res.json())
+    .then(async res => {
+        const data = await res.json();
+
+        if (!res.ok) {
+            throw new Error(data.error || `Request failed (${res.status})`);
+        }
+
+        return data;
+    })
     .then(group => {
-        renderGroup(group);   // 👈 только тут рисуем
+        renderGroup(group);
         closeGroupModal();
+    })
+    .catch(err => {
+        console.error('Error creating group:', err);
+        showToast(err.message || 'Error creating group', 'error');
     });
 }
 
 
-
-
 function loadGroups() {
     return fetch('/groups/')
-        .then(res => res.json())
+        .then(async res => {
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || `Request failed (${res.status})`);
+            }
+
+            return data;
+        })
         .then(groups => {
             const container = document.getElementById('spaces-body');
-            container.innerHTML = ''; // очистка всех групп
+            container.innerHTML = '';
 
             groups.forEach(group => {
                 renderGroup(group);
             });
         })
         .catch(err => {
-            console.error('Ошибка загрузки групп', err);
+            console.error('Error loading groups:', err);
+            showToast('Could not load groups', 'error');
         });
 }
-
-document.addEventListener('DOMContentLoaded', () => {
-    loadGroups();
-});
-
 
 function renderGroup(group) {
     const spacesBody = document.getElementById('spaces-body');
@@ -924,8 +933,8 @@ function submitCreateProject() {
         return;
     }
 
-    if (!limit) {
-        showToast('Limit is required!', 'error');
+    if (!Number.isInteger(limit) || limit < 1) {
+        showToast('Limit must be a positive integer!', 'error');
         return;
     }
 
@@ -937,29 +946,34 @@ function submitCreateProject() {
         },
         body: JSON.stringify({ name, group_id: groupId, limit })
     })
-    .then(res => res.json())
-    .then(project => {
-        if (project.error) {
-            if (project.error === 'PROJECT_LIMIT_REACHED') {
-                showToast('Project limit reached for this group!');
-                return;
-            }
-            showToast(project.error);
-            return;
+    .then(async res => {
+        const data = await res.json();
+
+        if (!res.ok) {
+            throw new Error(data.error || `Request failed (${res.status})`);
         }
 
+        return data;
+    })
+    .then(project => {
+        // Добавляем проект в боковую панель
         addProjectToGroupSidebar(project);
 
-        // добавляем карточку в recent только если секция существует
+        // Добавляем карточку в Recent
         const cardsContainer = document.querySelector('#recent .cards');
+
         if (cardsContainer) {
             const cardEl = document.createElement('div');
             cardEl.className = 'card';
             cardEl.dataset.projectId = project.id;
             cardEl.id = `card-${project.id}`;
 
-            const groupEl = document.querySelector(`.spaces-group[data-group-id="${project.group_id}"]`);
-            const groupName = groupEl ? groupEl.querySelector('.group-name').textContent : '';
+            const groupEl = document.querySelector(
+                `.spaces-group[data-group-id="${project.group_id}"]`
+            );
+            const groupName = groupEl
+                ? groupEl.querySelector('.group-name').textContent
+                : '';
 
             cardEl.innerHTML = `
                 <button class="card-menu-btn"></button>
@@ -975,10 +989,13 @@ function submitCreateProject() {
                 </div>
             `;
 
-            cardEl.querySelector('.card-project-name').textContent = project.name ?? '';
-            cardEl.querySelector('.project-group-dot').textContent = `• ${groupName}`;
+            cardEl.querySelector('.card-project-name').textContent =
+                project.name ?? '';
 
-            cardEl.querySelector('.card-menu-btn').addEventListener('click', (event) => {
+            cardEl.querySelector('.project-group-dot').textContent =
+                `• ${groupName}`;
+
+            cardEl.querySelector('.card-menu-btn').addEventListener('click', event => {
                 openProjectMenu(event, project.id, project.name ?? '');
             });
 
@@ -988,12 +1005,13 @@ function submitCreateProject() {
 
         closeCreateProjectModal();
         refreshHomeContent();
-        refreshGroupPageIfOpen();  // ← обновляем страницу групп если открыта
+        refreshGroupPageIfOpen();
     })
-    .catch(err => console.error('Error creating project', err));
+    .catch(err => {
+        console.error('Error creating project:', err);
+        showToast(err.message || 'Error creating project', 'error');
+    });
 }
-
-
 
 
 function openProjectMenu(event, projectId, projectName) {

@@ -447,35 +447,61 @@ def project_delete(request):
 
 
 @login_required
+@require_POST
 def create_group(request):
-    if request.method != "POST":
-        return JsonResponse({"error": "Only POST"}, status=405)
-
-    data = json.loads(request.body)
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
 
     name = (data.get("name") or "").strip()
+    priority = data.get("priority")
+    raw_limit = data.get("limit")
+
     if not name:
-        return JsonResponse({"error": "Name is empty"}, status=400)
-    if user_groups(request.user).filter(name=name).exists():
+        return JsonResponse({"error": "Group name is required"}, status=400)
+
+    if len(name) > 100:
         return JsonResponse(
-            {"error": "Group with this name already exists"}, status=400
+            {"error": "Group name must be 100 characters or fewer"},
+            status=400,
         )
 
-    group = Projects_Group.objects.create(
-        owner=request.user,
-        name=name,
-        priority=data["priority"],
-        limit=int(data["limit"]),
-    )
+    allowed_priorities = dict(Projects_Group.PRIORITY_CHOICES)
+    if priority not in allowed_priorities:
+        return JsonResponse({"error": "Invalid priority"}, status=400)
 
-    return JsonResponse(
-        {
-            "id": group.id,
-            "name": group.name,
-            "priority": group.priority,
-            "limit": group.limit,
-        }
-    )
+    try:
+        limit = int(raw_limit)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Limit must be a positive integer"}, status=400)
+
+    if limit < 1:
+        return JsonResponse({"error": "Limit must be a positive integer"}, status=400)
+
+    if user_groups(request.user).filter(name=name).exists():
+        return JsonResponse(
+            {"error": "Group with this name already exists"},
+            status=400,
+        )
+
+    try:
+        group = Projects_Group.objects.create(
+            owner=request.user,
+            name=name,
+            priority=priority,
+            limit=limit,
+        )
+    except Exception:
+        logger.exception("Unexpected error while creating group")
+        return JsonResponse({"error": "Internal server error"}, status=500)
+
+    return JsonResponse({
+        "id": group.id,
+        "name": group.name,
+        "priority": group.priority,
+        "limit": group.limit,
+    })
 
 
 @login_required
