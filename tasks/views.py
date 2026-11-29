@@ -682,6 +682,7 @@ def get_project_tasks(request, project_id):
 
 
 @login_required
+@require_POST
 def create_task(request):
     if request.method == "POST":
         data, error_response = _parse_json_body(request)
@@ -746,6 +747,7 @@ def list_users(request):
 
 
 @login_required
+@require_POST
 def rename_task(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -781,6 +783,7 @@ def rename_task(request):
 
 
 @login_required
+@require_POST
 def delete_task(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -799,6 +802,7 @@ def delete_task(request):
 
 
 @login_required
+@require_POST
 def duplicate_task(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -831,6 +835,7 @@ def duplicate_task(request):
 
 
 @login_required
+@require_POST
 def update_task_status(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -862,6 +867,7 @@ def update_task_status(request):
 
 
 @login_required
+@require_POST
 def update_task_description(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -903,6 +909,7 @@ def _parse_positive_id(value):
 
 
 @login_required
+@require_POST
 def update_task_due_date(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -930,6 +937,7 @@ def update_task_due_date(request):
 
 
 @login_required
+@require_POST
 def update_task_assignee(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -968,6 +976,7 @@ def update_task_assignee(request):
 
 
 @login_required
+@require_POST
 def move_task(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -1000,6 +1009,7 @@ def move_task(request):
 
 
 @login_required
+@require_POST
 def update_task_priority(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
@@ -1147,6 +1157,7 @@ def dashboard_stats(request):
 
 
 @login_required
+@require_POST
 def reorder_tasks(request):
     if request.method != "POST":
         return JsonResponse({"success": False}, status=405)
