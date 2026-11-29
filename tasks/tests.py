@@ -9,7 +9,6 @@ from tasks.views import _parse_due_date, _validate_task_data
 from users.models import User
 
 
-
 class ProjectLimitTest(APITestCase):
     """
     В views.py create_project есть логика:
