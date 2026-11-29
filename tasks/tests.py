@@ -568,3 +568,106 @@ class TaskValidationHelpersTest(APITestCase):
             }
         )
         self.assertIsNone(result)
+
+
+class CreateGroupTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="group_test_user",
+            password="testpass123",
+        )
+        self.client.force_login(self.user)
+        self.url = "/groups/create/"
+
+    def create_group(self, data):
+        return self.client.post(
+            self.url,
+            data=json.dumps(data),
+            content_type="application/json",
+        )
+
+    def test_create_group_success(self):
+        response = self.create_group(
+            {
+                "name": "Work",
+                "priority": "high",
+                "limit": 5,
+            }
+        )
+
+        data = response.json()
+        self.assertEqual(data["name"], "Work")
+        self.assertEqual(data["priority"], "high")
+        self.assertEqual(data["limit"], 5)
+
+    def test_create_group_with_empty_name(self):
+        response = self.create_group(
+            {
+                "name": " ",
+                "priority": "normal",
+                "limit": 5,
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_create_group_with_invalid_json(self):
+        response = self.client.post(
+            self.url,
+            data="{invalid json",
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_create_group_with_invalid_priority(self):
+        response = self.create_group(
+            {
+                "name": "Work",
+                "priority": "urgent",
+                "limit": 5,
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_create_group_with_invalid_limit(self):
+        response = self.create_group(
+            {
+                "name": "Work",
+                "priority": "normal",
+                "limit": 0,
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_create_group_with_duplicate_name(self):
+        self.create_group(
+            {
+                "name": "Work",
+                "priority": "normal",
+                "limit": 5,
+            }
+        )
+
+        response = self.create_group(
+            {
+                "name": "Work",
+                "priority": "high",
+                "limit": 3,
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_create_group_with_name_over_100_characters(self):
+        response = self.create_group(
+            {
+                "name": "A" * 101,
+                "priority": "normal",
+                "limit": 5,
+            }
+        )
+
+        self.assertEqual(response.status_code, 400)
