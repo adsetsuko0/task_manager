@@ -75,6 +75,32 @@ class ProjectLimitTest(APITestCase):
         # в БД должно быть ровно 2 проекта, не 3
         self.assertEqual(Project.objects.filter(group=self.group).count(), 2)
 
+    def test_create_project_does_not_expose_internal_error(self):
+        with patch(
+            "tasks.views.Project.objects.create",
+            side_effect=Exception("Sensitive database details"),
+        ):
+            with self.assertLogs("tasks.views", level="ERROR") as logs:
+                response = self.client.post(
+                    "/projects/create/",
+                    data=json.dumps(
+                        {
+                            "name": "Test Project",
+                            "group_id": self.group.id,
+                            "limit": 5,
+                        }
+                    ),
+                    content_type="application/json",
+                )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json(),
+            {"error": "Internal server error"},
+        )
+        self.assertNotIn("Sensitive database details", response.content.decode())
+        self.assertIn("Sensitive database details", "\n".join(logs.output))
+
 
 class TaskPermissionTest(APITestCase):
     """
@@ -236,8 +262,14 @@ class DuplicateProjectTest(APITestCase):
                 content_type="application/json",
             )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.json().get("success"))
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json(),
+            {
+                "success": False,
+                "error": "Internal server error",
+            },
+        )
 
         # Исходный проект должен остаться единственным
         self.assertEqual(Project.objects.filter(group=self.group).count(), 1)
@@ -245,6 +277,29 @@ class DuplicateProjectTest(APITestCase):
         # Исходные задачи должны остаться, копии — отсутствовать
         self.assertEqual(Task.objects.filter(project=self.project).count(), 2)
         self.assertEqual(Task.objects.count(), 2)
+
+    def test_duplicate_project_does_not_expose_internal_error(self):
+        with patch(
+            "tasks.views.Project.objects.create",
+            side_effect=Exception("Sensitive database details"),
+        ):
+            with self.assertLogs("tasks.views", level="ERROR") as logs:
+                response = self.client.post(
+                    "/projects/duplicate/",
+                    data=json.dumps({"project_id": self.project.id}),
+                    content_type="application/json",
+                )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json(),
+            {
+                "success": False,
+                "error": "Internal server error",
+            },
+        )
+        self.assertNotIn("Sensitive database details", response.content.decode())
+        self.assertIn("Sensitive database details", "\n".join(logs.output))
 
     def test_duplicate_respects_group_limit(self):
 
