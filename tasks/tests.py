@@ -421,6 +421,30 @@ class CreateTaskTest(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Task.objects.count(), 0)
 
+    def test_task_mutation_endpoints_reject_get(self):
+        endpoints = [
+            "/tasks/create/",
+            "/tasks/rename/",
+            "/tasks/delete/",
+            "/tasks/duplicate/",
+            "/tasks/update_status/",
+            "/tasks/update_description/",
+            "/tasks/update_due_date/",
+            "/tasks/update_assignee/",
+            "/tasks/move/",
+            "/tasks/update_priority/",
+            "/tasks/reorder/",
+        ]
+
+        initial_task_count = Task.objects.count()
+
+        for url in endpoints:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 405)
+
+        self.assertEqual(Task.objects.count(), initial_task_count)
+
 
 class TaskValidationHelpersTest(APITestCase):
     def test_parse_due_date_with_none(self):
