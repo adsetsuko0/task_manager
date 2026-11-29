@@ -80,7 +80,6 @@
 </aside>
 </div>
 
-</div>
 
 
 
@@ -195,7 +194,7 @@
     <div class="cards board-view">
         {% for p in recent_projects %}
         <div class="card" data-project-id="{{ p.id }}">
-            <div class="card-img" data-project-id="{{ p.id }} id="home-card-img-{{ p.id }}">
+            <div class="card-img" data-project-id="{{ p.id }}" id="home-card-img-{{ p.id }}">
                 {% if p.tasks.exists %}
                     <div class="card-tasks-preview">
                         {% for task in p.tasks.all|slice:":3" %}
@@ -234,7 +233,7 @@
     <div class="cards board-view">
         {% for p in favourite_projects %}
         <div class="card" data-project-id="{{ p.id }}">
-            <div class="card-img" data-project-id="{{ p.id }} id="home-card-img-{{ p.id }}">
+            <div class="card-img" data-project-id="{{ p.id }}" id="home-card-img-{{ p.id }}">
                 {% if p.tasks.exists %}
                     <div class="card-tasks-preview">
                         {% for task in p.tasks.all|slice:":3" %}

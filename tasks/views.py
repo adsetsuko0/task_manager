@@ -496,12 +496,14 @@ def create_group(request):
         logger.exception("Unexpected error while creating group")
         return JsonResponse({"error": "Internal server error"}, status=500)
 
-    return JsonResponse({
-        "id": group.id,
-        "name": group.name,
-        "priority": group.priority,
-        "limit": group.limit,
-    })
+    return JsonResponse(
+        {
+            "id": group.id,
+            "name": group.name,
+            "priority": group.priority,
+            "limit": group.limit,
+        }
+    )
 
 
 @login_required
