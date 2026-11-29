@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime, time, timedelta
 
 from django import forms
@@ -30,6 +31,8 @@ from .access import (
 )
 from .models import Project, Projects_Group, Task, UserProfile
 from .serializers import ProjectSerializer, ProjectsGroupSerializer, TaskSerializer
+
+logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -271,10 +274,15 @@ def create_project(request):
             }
         )
 
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
     except Projects_Group.DoesNotExist:
         return JsonResponse({"error": "Group not found"}, status=404)
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Invalid parameters"}, status=400)
+    except Exception:
+        logger.exception("Unexpected error while creating project")
+        return JsonResponse({"error": "Internal server error"}, status=500)
 
 
 @login_required
@@ -381,10 +389,15 @@ def duplicate_project(request):
                 },
             }
         )
+    except json.JSONDecodeError:
+        return JsonResponse({"success": False, "error": "Invalid JSON"}, status=400)
     except Project.DoesNotExist:
         return JsonResponse({"success": False, "error": "Project not found"})
-    except Exception as e:
-        return JsonResponse({"success": False, "error": str(e)})
+    except Exception:
+        logger.exception("Unexpected error while duplicating project")
+        return JsonResponse(
+            {"success": False, "error": "Internal server error"}, status=500
+        )
 
 
 @login_required
