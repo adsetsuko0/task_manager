@@ -313,8 +313,31 @@ class DuplicateProjectTest(APITestCase):
         )
 
         data = response.json()
+        self.assertEqual(response.status_code, 400)
 
         self.assertFalse(data.get("success"))
+
+    def test_duplicate_project_rejects_get(self):
+        response = self.client.get("/projects/duplicate/")
+
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(
+            response.json(),
+            {"success": False, "error": "Method not allowed"},
+        )
+
+    def test_duplicate_project_returns_404_for_missing_project(self):
+        response = self.client.post(
+            "/projects/duplicate/",
+            data=json.dumps({"project_id": 999999}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(),
+            {"success": False, "error": "Project not found"},
+        )
 
 
 class CreateTaskTest(APITestCase):

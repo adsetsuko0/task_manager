@@ -342,19 +342,29 @@ def toggle_favourite_project(request):
 @login_required
 def duplicate_project(request):
     if request.method != "POST":
-        return JsonResponse({"success": False, "error": "Invalid request"})
+        return JsonResponse(
+            {"success": False, "error": "Method not allowed"},
+            status=405,
+        )
 
     try:
         data = json.loads(request.body)
-        project_id = data.get("project_id")
+
+        if not isinstance(data, dict) or not data.get("project_id"):
+            return JsonResponse(
+                {"success": False, "error": "Invalid project_id"},
+                status=400,
+            )
+
+        project_id = data["project_id"]
         project = user_projects(request.user).get(id=project_id)
         group = project.group
 
-        # Проверка лимита перед созданием дубликата
         projects_count = Project.objects.filter(group=group).count()
         if projects_count >= group.limit:
             return JsonResponse(
-                {"success": False, "error": "Project limit reached for this group"}
+                {"success": False, "error": "Project limit reached for this group"},
+                status=400,
             )
 
         with transaction.atomic():
@@ -389,14 +399,27 @@ def duplicate_project(request):
                 },
             }
         )
+
     except json.JSONDecodeError:
-        return JsonResponse({"success": False, "error": "Invalid JSON"}, status=400)
+        return JsonResponse(
+            {"success": False, "error": "Invalid JSON"},
+            status=400,
+        )
     except Project.DoesNotExist:
-        return JsonResponse({"success": False, "error": "Project not found"})
+        return JsonResponse(
+            {"success": False, "error": "Project not found"},
+            status=404,
+        )
+    except (TypeError, ValueError):
+        return JsonResponse(
+            {"success": False, "error": "Invalid project_id"},
+            status=400,
+        )
     except Exception:
         logger.exception("Unexpected error while duplicating project")
         return JsonResponse(
-            {"success": False, "error": "Internal server error"}, status=500
+            {"success": False, "error": "Internal server error"},
+            status=500,
         )
 
 

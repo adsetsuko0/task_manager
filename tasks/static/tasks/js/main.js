@@ -1259,7 +1259,15 @@ function duplicateProject() {
         },
         body: JSON.stringify({ project_id: currentProjectId })
     })
-    .then(res => res.json())
+    .then(async res => {
+        const data = await res.json();
+
+        if (!res.ok) {
+            throw new Error(data.error || `Request failed (${res.status})`);
+        }
+
+        return data;
+    })
     .then(data => {
         if (!data.success) {
             showToast(data.error || "Error duplicating project");
@@ -1310,7 +1318,10 @@ function duplicateProject() {
         showToast('Project duplicated');
         refreshHomeContent();
     })
-    .catch(err => console.error(err));
+    .catch(err => {
+        console.error("Error duplicating project:", err);
+        showToast(err.message || "Error duplicating project");
+    });
 }
 
 
