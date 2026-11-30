@@ -101,6 +101,86 @@ class ProjectLimitTest(APITestCase):
         self.assertNotIn("Sensitive database details", response.content.decode())
         self.assertIn("Sensitive database details", "\n".join(logs.output))
 
+        def test_create_project_rejects_invalid_limits(self):
+            for limit in [0, -1, 1.5, True, "abc", "1.5"]:
+                with self.subTest(limit=limit):
+                    response = self.client.post(
+                        "/projects/create/",
+                        data=json.dumps(
+                            {
+                                "name": "Test Project",
+                                "group_id": self.group.id,
+                                "limit": limit,
+                            }
+                        ),
+                        content_type="application/json",
+                    )
+
+                    self.assertEqual(response.status_code, 400)
+
+            self.assertEqual(Project.objects.filter(group=self.group).count(), 0)
+
+    def test_create_project_rejects_invalid_names(self):
+        for name in ["", " ", "A" * 101, 123, None, "Test\nProject"]:
+            with self.subTest(name=name):
+                response = self.client.post(
+                    "/projects/create/",
+                    data=json.dumps(
+                        {
+                            "name": name,
+                            "group_id": self.group.id,
+                            "limit": 5,
+                        }
+                    ),
+                    content_type="application/json",
+                )
+
+                self.assertEqual(response.status_code, 400)
+
+    def test_create_project_rejects_invalid_group_ids(self):
+        for group_id in [0, -1, 1.5, True, "abc", None]:
+            with self.subTest(group_id=group_id):
+                response = self.client.post(
+                    "/projects/create/",
+                    data=json.dumps(
+                        {
+                            "name": "Test Project",
+                            "group_id": group_id,
+                            "limit": 5,
+                        }
+                    ),
+                    content_type="application/json",
+                )
+
+                self.assertEqual(response.status_code, 400)
+
+    def test_create_project_cannot_use_another_users_group(self):
+        another_user = User.objects.create_user(
+            username="another_user",
+            password="pass",
+        )
+        foreign_group = Projects_Group.objects.create(
+            owner=another_user,
+            name="Foreign group",
+            priority="normal",
+            limit=5,
+        )
+
+        response = self.client.post(
+            "/projects/create/",
+            data=json.dumps(
+                {
+                    "name": "Test Project",
+                    "group_id": foreign_group.id,
+                    "limit": 5,
+                }
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(Project.objects.filter(group=foreign_group).count(), 0)
+
 
 class TaskPermissionTest(APITestCase):
     """
@@ -668,6 +748,41 @@ class CreateGroupTest(APITestCase):
                 "priority": "normal",
                 "limit": 5,
             }
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_create_group_rejects_invalid_limits(self):
+        for limit in [0, -1, 1.5, True, "abc", "1.5"]:
+            with self.subTest(limit=limit):
+                response = self.create_group(
+                    {
+                        "name": "Work",
+                        "priority": "normal",
+                        "limit": limit,
+                    }
+                )
+
+                self.assertEqual(response.status_code, 400)
+
+    def test_create_group_rejects_invalid_names(self):
+        for name in [123, None, "A" * 101, "Work\nGroup"]:
+            with self.subTest(name=name):
+                response = self.create_group(
+                    {
+                        "name": name,
+                        "priority": "normal",
+                        "limit": 5,
+                    }
+                )
+
+                self.assertEqual(response.status_code, 400)
+
+    def test_create_group_rejects_invalid_request_body(self):
+        response = self.client.post(
+            self.url,
+            data=json.dumps(["Work", "normal", 5]),
+            content_type="application/json",
         )
 
         self.assertEqual(response.status_code, 400)
