@@ -34,6 +34,24 @@ from .serializers import ProjectSerializer, ProjectsGroupSerializer, TaskSeriali
 
 logger = logging.getLogger(__name__)
 
+
+def _parse_positive_int(value):
+    if isinstance(value, bool):
+        raise ValueError("Value must be a positive integer")
+
+    if isinstance(value, int):
+        result = value
+    elif isinstance(value, str) and value.strip().isdigit():
+        result = int(value.strip())
+    else:
+        raise ValueError("Value must be a positive integer")
+
+    if result < 1:
+        raise ValueError("Value must be a positive integer")
+
+    return result
+
+
 User = get_user_model()
 
 
@@ -240,49 +258,74 @@ def main_page(request):
 def create_project(request):
     try:
         data = json.loads(request.body)
-        name = data.get("name")
-        task_limit = int(data.get("limit", 10))  # default 10
-        group_id = data.get("group_id")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
 
-        if not name or not group_id:
-            return JsonResponse({"error": "Missing parameters"}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "Invalid request data"}, status=400)
 
-        group = user_groups(request.user).get(id=int(group_id))
+    name = data.get("name")
+    if not isinstance(name, str):
+        return JsonResponse({"error": "Project name is required"}, status=400)
 
-        projects_count = Project.objects.filter(group=group).count()
+    name = name.strip()
+    if not name:
+        return JsonResponse({"error": "Project name is required"}, status=400)
 
-        if projects_count >= group.limit:
-            return JsonResponse(
-                {"success": False, "error": "Group project limit reached"}, status=400
-            )
+    if len(name) > 100:
+        return JsonResponse(
+            {"error": "Project name must be 100 characters or fewer"},
+            status=400,
+        )
 
+    if any(ord(char) < 32 for char in name):
+        return JsonResponse(
+            {"error": "Project name contains invalid characters"},
+            status=400,
+        )
+
+    try:
+        task_limit = _parse_positive_int(data.get("limit", 10))
+        group_id = _parse_positive_int(data.get("group_id"))
+    except ValueError:
+        return JsonResponse(
+            {"error": "Limit and group ID must be positive integers"},
+            status=400,
+        )
+
+    try:
+        group = user_groups(request.user).get(id=group_id)
+    except Projects_Group.DoesNotExist:
+        return JsonResponse({"error": "Group not found"}, status=404)
+
+    projects_count = Project.objects.filter(group=group).count()
+
+    if projects_count >= group.limit:
+        return JsonResponse(
+            {"success": False, "error": "Group project limit reached"},
+            status=400,
+        )
+
+    try:
         project = Project.objects.create(
             name=name,
             task_limit=task_limit,
             is_favourite=False,
             group=group,
-            created_at=None,
         )
-
-        return JsonResponse(
-            {
-                "id": project.id,
-                "name": project.name,
-                "task_limit": project.task_limit,
-                "is_favourite": project.is_favourite,
-                "group_id": group.id,
-            }
-        )
-
-    except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid JSON"}, status=400)
-    except Projects_Group.DoesNotExist:
-        return JsonResponse({"error": "Group not found"}, status=404)
-    except (TypeError, ValueError):
-        return JsonResponse({"error": "Invalid parameters"}, status=400)
     except Exception:
         logger.exception("Unexpected error while creating project")
         return JsonResponse({"error": "Internal server error"}, status=500)
+
+    return JsonResponse(
+        {
+            "id": project.id,
+            "name": project.name,
+            "task_limit": project.task_limit,
+            "is_favourite": project.is_favourite,
+            "group_id": group.id,
+        }
+    )
 
 
 @login_required
@@ -454,9 +497,16 @@ def create_group(request):
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
-    name = (data.get("name") or "").strip()
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "Invalid request data"}, status=400)
+
+    name = data.get("name")
     priority = data.get("priority")
-    raw_limit = data.get("limit")
+
+    if not isinstance(name, str):
+        return JsonResponse({"error": "Group name is required"}, status=400)
+
+    name = name.strip()
 
     if not name:
         return JsonResponse({"error": "Group name is required"}, status=400)
@@ -467,17 +517,24 @@ def create_group(request):
             status=400,
         )
 
+    if any(ord(char) < 32 for char in name):
+        return JsonResponse(
+            {"error": "Group name contains invalid characters"},
+            status=400,
+        )
+
     allowed_priorities = dict(Projects_Group.PRIORITY_CHOICES)
-    if priority not in allowed_priorities:
+
+    if not isinstance(priority, str) or priority not in allowed_priorities:
         return JsonResponse({"error": "Invalid priority"}, status=400)
 
     try:
-        limit = int(raw_limit)
-    except (TypeError, ValueError):
-        return JsonResponse({"error": "Limit must be a positive integer"}, status=400)
-
-    if limit < 1:
-        return JsonResponse({"error": "Limit must be a positive integer"}, status=400)
+        limit = _parse_positive_int(data.get("limit"))
+    except ValueError:
+        return JsonResponse(
+            {"error": "Limit must be a positive integer"},
+            status=400,
+        )
 
     if user_groups(request.user).filter(name=name).exists():
         return JsonResponse(

@@ -359,8 +359,13 @@ function submitGroup() {
         return;
     }
 
-    if (!priority) {
-        showToast('Priority is required!', 'error');
+    if (name.length > 100) {
+        showToast('Group name must be 100 characters or fewer!', 'error');
+        return;
+    }
+
+    if (!['low', 'normal', 'high'].includes(priority)) {
+        showToast('Please select a valid priority!', 'error');
         return;
     }
 
@@ -930,6 +935,16 @@ function submitCreateProject() {
 
     if (!name) {
         showToast('Name is required!', 'error');
+        return;
+    }
+
+    if (name.length > 100) {
+        showToast('Project name must be 100 characters or fewer!', 'error');
+        return;
+    }
+
+    if (!groupId || !/^\d+$/.test(groupId) || Number(groupId) < 1) {
+        showToast('Please select a valid group!', 'error');
         return;
     }
 
