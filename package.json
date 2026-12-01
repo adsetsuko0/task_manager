@@ -4,7 +4,8 @@
   "description": "[![CI](https://github.com/adsetsuko0/task_manager/actions/workflows/ci.yml/badge.svg)](https://github.com/adsetsuko0/task_manager/actions/workflows/ci.yml)",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/js/*.test.js",
+    "lint": "eslint tasks/static/tasks/js tests/js"
   },
   "repository": {
     "type": "git",
@@ -19,6 +20,8 @@
   },
   "homepage": "https://github.com/adsetsuko0/task_manager#readme",
   "devDependencies": {
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "jsdom": "^31.0.1"
   }
 }
