@@ -1,3 +1,6 @@
+from django.apps import apps
+from django.contrib.auth import get_user_model
+from django.db.models.signals import post_save
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
@@ -108,6 +111,14 @@ class LoginTest(APITestCase):
             },
         )
         self.assertEqual(response.status_code, 200)
+
+
+class UserProfileSignalRegistrationTest(TestCase):
+    def test_signal_registered_without_importing_views(self):
+        tasks_config = apps.get_app_config("tasks")
+
+        self.assertEqual(tasks_config.__class__.__name__, "TasksConfig")
+        self.assertTrue(post_save.has_listeners(get_user_model()))
 
 
 class UserProfileSignalTest(APITestCase):
