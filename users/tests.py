@@ -147,3 +147,40 @@ class ApiAuthTest(TestCase):
 
     def test_me_requires_token(self):
         self.assertEqual(self.client.get("/api/users/me/").status_code, 401)
+
+    def test_register_does_not_return_password(self):
+        response = self.client.post(
+            "/api/auth/register/",
+            {"username": "safeuser", "password": "StrongPass123"},
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertNotIn("password", response.json())
+
+    def test_register_rejects_weak_password(self):
+        response = self.client.post(
+            "/api/auth/register/",
+            {"username": "weakuser", "password": "abc"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(username="weakuser").exists())
+
+    def test_me_returns_authenticated_user(self):
+        user = User.objects.create_user(
+            username="profileuser",
+            password="StrongPass123",
+        )
+        response = self.client.post(
+            "/api/auth/login/",
+            {"username": "profileuser", "password": "StrongPass123"},
+        )
+        self.assertEqual(response.status_code, 200)
+
+        self.client.defaults["HTTP_AUTHORIZATION"] = (
+            f"Bearer {response.json()['access']}"
+        )
+        profile_response = self.client.get("/api/users/me/")
+
+        self.assertEqual(profile_response.status_code, 200)
+        self.assertEqual(profile_response.json()["username"], user.username)

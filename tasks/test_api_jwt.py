@@ -1,7 +1,9 @@
 """Изоляция REST API при настоящей JWT-аутентификации (без force_authenticate)."""
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from tasks.models import Project, Projects_Group, Task
 from users.models import User
@@ -69,6 +71,39 @@ class AuthRequiredTest(JwtApiTestCase):
         )
         self.assertEqual(refreshed.status_code, 200)
         self.assertIn("access", refreshed.json())
+
+    def test_refreshed_access_token_authenticates_user(self):
+        login = APIClient().post(
+            "/api/auth/login/",
+            {"username": "alice", "password": PASSWORD},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200)
+
+        refreshed = APIClient().post(
+            "/api/token/refresh/",
+            {"refresh": login.json()["refresh"]},
+            format="json",
+        )
+        self.assertEqual(refreshed.status_code, 200)
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {refreshed.json()['access']}")
+        response = client.get("/api/users/me/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["username"], "alice")
+
+    def test_expired_access_token_gives_401(self):
+        token = AccessToken.for_user(self.alice)
+        token["exp"] = int(timezone.now().timestamp()) - 1
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+        response = client.get("/api/users/me/")
+
+        self.assertEqual(response.status_code, 401)
 
 
 class JwtIsolationTest(JwtApiTestCase):
