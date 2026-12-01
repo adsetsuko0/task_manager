@@ -253,36 +253,36 @@ def main_page(request):
 
 
 # для проектов
-@require_POST
+
+
 @login_required
+@require_POST
 def create_project(request):
     try:
         data = json.loads(request.body)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
     if not isinstance(data, dict):
         return JsonResponse({"error": "Invalid request data"}, status=400)
 
     name = data.get("name")
-    if not isinstance(name, str):
-        return JsonResponse({"error": "Project name is required"}, status=400)
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or len(name) > 100
+        or any(ord(char) < 32 for char in name)
+    ):
+        return JsonResponse(
+            {"error": "Name must be a non-empty string of at most 100 characters"},
+            status=400,
+        )
 
     name = name.strip()
-    if not name:
-        return JsonResponse({"error": "Project name is required"}, status=400)
 
-    if len(name) > 100:
-        return JsonResponse(
-            {"error": "Project name must be 100 characters or fewer"},
-            status=400,
-        )
-
-    if any(ord(char) < 32 for char in name):
-        return JsonResponse(
-            {"error": "Project name contains invalid characters"},
-            status=400,
-        )
+    priority = data.get("priority", "normal")
+    if priority not in dict(Projects_Group.PRIORITY_CHOICES):
+        return JsonResponse({"error": "Invalid priority"}, status=400)
 
     try:
         task_limit = _parse_positive_int(data.get("limit", 10))
@@ -294,25 +294,26 @@ def create_project(request):
         )
 
     try:
-        group = user_groups(request.user).get(id=group_id)
+        with transaction.atomic():
+            group = user_groups(request.user).select_for_update().get(id=group_id)
+
+            projects_count = Project.objects.filter(group=group).count()
+
+            if projects_count >= group.limit:
+                return JsonResponse(
+                    {"success": False, "error": "Group project limit reached"},
+                    status=400,
+                )
+
+            project = Project.objects.create(
+                name=name,
+                task_limit=task_limit,
+                is_favourite=False,
+                group=group,
+            )
+
     except Projects_Group.DoesNotExist:
         return JsonResponse({"error": "Group not found"}, status=404)
-
-    projects_count = Project.objects.filter(group=group).count()
-
-    if projects_count >= group.limit:
-        return JsonResponse(
-            {"success": False, "error": "Group project limit reached"},
-            status=400,
-        )
-
-    try:
-        project = Project.objects.create(
-            name=name,
-            task_limit=task_limit,
-            is_favourite=False,
-            group=group,
-        )
     except Exception:
         logger.exception("Unexpected error while creating project")
         return JsonResponse({"error": "Internal server error"}, status=500)
@@ -400,20 +401,25 @@ def duplicate_project(request):
             )
 
         project_id = data["project_id"]
-        project = user_projects(request.user).get(id=project_id)
-        group = project.group
-
-        projects_count = Project.objects.filter(group=group).count()
-        if projects_count >= group.limit:
-            return JsonResponse(
-                {"success": False, "error": "Project limit reached for this group"},
-                status=400,
-            )
 
         with transaction.atomic():
+            project = user_projects(request.user).get(id=project_id)
+            group = Projects_Group.objects.select_for_update().get(id=project.group_id)
+
+            projects_count = Project.objects.filter(group=group).count()
+
+            if projects_count >= group.limit:
+                return JsonResponse(
+                    {
+                        "success": False,
+                        "error": "Project limit reached for this group",
+                    },
+                    status=400,
+                )
+
             new_project = Project.objects.create(
                 name=f"{project.name} (copy)",
-                group=project.group,
+                group=group,
                 task_limit=project.task_limit,
                 is_favourite=project.is_favourite,
             )
@@ -448,7 +454,7 @@ def duplicate_project(request):
             {"success": False, "error": "Invalid JSON"},
             status=400,
         )
-    except Project.DoesNotExist:
+    except (Project.DoesNotExist, Projects_Group.DoesNotExist):
         return JsonResponse(
             {"success": False, "error": "Project not found"},
             status=404,
