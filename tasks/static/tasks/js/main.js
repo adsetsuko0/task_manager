@@ -965,7 +965,11 @@ function submitCreateProject() {
         const data = await res.json();
 
         if (!res.ok) {
-            throw new Error(data.error || `Request failed (${res.status})`);
+            const error = new Error(
+                data.error || `Request failed (${res.status})`
+            );
+            error.code = data.code;
+            throw error;
         }
 
         return data;
@@ -1024,6 +1028,15 @@ function submitCreateProject() {
     })
     .catch(err => {
         console.error('Error creating project:', err);
+
+        if (err.code === 'PROJECT_LIMIT_REACHED') {
+            showToast(
+                'Project limit reached for this group. Increase the group limit or remove a project.',
+                'error'
+            );
+            return;
+        }
+
         showToast(err.message || 'Error creating project', 'error');
     });
 }
