@@ -1,7 +1,12 @@
 import json  # Python-словари в JSON-строки для запросов
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from threading import Barrier
+from unittest import skipUnless
 from unittest.mock import patch
 
+from django.db import close_old_connections, connection
+from django.test import RequestFactory, TransactionTestCase
 from rest_framework.test import APITestCase
 
 from tasks.models import Project, Projects_Group, Task
@@ -300,6 +305,23 @@ class DuplicateProjectTest(APITestCase):
         self.assertTrue(data.get("success"))
 
         self.assertEqual(Project.objects.filter(group=self.group).count(), 2)
+
+    def test_duplicate_project_rejects_when_group_limit_reached(self):
+        self.group.limit = 1
+        self.group.save(update_fields=["limit"])
+
+        response = self.client.post(
+            "/projects/duplicate/",
+            data=json.dumps({"project_id": self.project.id}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json().get("success"))
+        self.assertEqual(
+            Project.objects.filter(group=self.group).count(),
+            1,
+        )
 
     def test_duplicate_project_copies_all_tasks(self):
         response = self.client.post(
@@ -786,3 +808,96 @@ class CreateGroupTest(APITestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+
+@skipUnless(
+    connection.vendor == "postgresql",
+    "Concurrency tests require PostgreSQL",
+)
+class ProjectConcurrencyTest(TransactionTestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="concurrent_user",
+            password="pass",
+        )
+        self.group = Projects_Group.objects.create(
+            owner=self.user,
+            name="ConcurrentGroup",
+            priority="normal",
+            limit=1,
+        )
+        self.barrier = Barrier(2)
+
+    def _send_request(self, path, payload, user_id):
+        close_old_connections()
+
+        try:
+            self.barrier.wait(timeout=10)
+
+            request = RequestFactory().post(
+                path,
+                data=json.dumps(payload),
+                content_type="application/json",
+            )
+            request.user = User.objects.get(pk=user_id)
+
+            if path == "/projects/create/":
+                from tasks.views import create_project
+
+                response = create_project(request)
+            else:
+                from tasks.views import duplicate_project
+
+                response = duplicate_project(request)
+
+            return response.status_code
+        finally:
+            close_old_connections()
+
+    def _run_concurrent_requests(self, path, payload):
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [
+                executor.submit(
+                    self._send_request,
+                    path,
+                    payload,
+                    self.user.pk,
+                )
+                for _ in range(2)
+            ]
+            return [future.result(timeout=20) for future in futures]
+
+    def test_concurrent_create_project_respects_group_limit(self):
+        statuses = self._run_concurrent_requests(
+            "/projects/create/",
+            {
+                "name": "Concurrent project",
+                "group_id": self.group.pk,
+                "limit": 5,
+            },
+        )
+
+        self.assertCountEqual(statuses, [200, 400])
+        self.assertEqual(
+            Project.objects.filter(group=self.group).count(),
+            1,
+        )
+
+    def test_concurrent_duplicate_project_respects_group_limit(self):
+        source_project = Project.objects.create(
+            name="Source project",
+            group=self.group,
+        )
+        self.group.limit = 2
+        self.group.save(update_fields=["limit"])
+
+        statuses = self._run_concurrent_requests(
+            "/projects/duplicate/",
+            {"project_id": source_project.pk},
+        )
+
+        self.assertCountEqual(statuses, [200, 400])
+        self.assertEqual(
+            Project.objects.filter(group=self.group).count(),
+            2,
+        )
