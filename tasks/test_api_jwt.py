@@ -13,7 +13,7 @@ LISTS = ["/api/projects_group/", "/api/projects/", "/api/tasks/"]
 def jwt_client(username):
     client = APIClient()
     response = client.post(
-        "/api/token/", {"username": username, "password": PASSWORD}, format="json"
+        "/api/auth/login/", {"username": username, "password": PASSWORD}, format="json"
     )
     assert response.status_code == 200, response.content
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.json()['access']}")
@@ -60,7 +60,9 @@ class AuthRequiredTest(JwtApiTestCase):
 
     def test_refresh_token_gives_new_access_token(self):
         login = APIClient().post(
-            "/api/token/", {"username": "alice", "password": PASSWORD}, format="json"
+            "/api/auth/login/",
+            {"username": "alice", "password": PASSWORD},
+            format="json",
         )
         refreshed = APIClient().post(
             "/api/token/refresh/", {"refresh": login.json()["refresh"]}, format="json"

@@ -1,8 +1,8 @@
-from rest_framework import generics, permissions  # базовые дрф классы
+from rest_framework import generics, permissions
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import User
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from .serializers import RegisterSerializer, UserSerializer
 
 
 class RegisterView(generics.CreateAPIView):
@@ -12,7 +12,7 @@ class RegisterView(generics.CreateAPIView):
 
 
 class LoginView(TokenObtainPairView):
-    serializer_class = LoginSerializer
+    pass
 
 
 class ProfileView(generics.RetrieveAPIView):
