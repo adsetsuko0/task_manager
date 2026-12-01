@@ -1,6 +1,5 @@
 from django.contrib.auth import password_validation
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .models import User
 
@@ -27,7 +26,3 @@ class RegisterSerializer(serializers.ModelSerializer):
             username=validated_data["username"],
             password=validated_data["password"],
         )
-
-
-class LoginSerializer(TokenObtainPairSerializer):
-    pass
