@@ -76,8 +76,41 @@ class ProjectLimitTest(APITestCase):
 
         # сервер должен вернуть 400
         self.assertEqual(response.status_code, 400)
+        data = response.json()
+
+        self.assertFalse(data["success"])
+        self.assertEqual(data["code"], "PROJECT_LIMIT_REACHED")
+        self.assertEqual(
+            data["error"],
+            "Project limit reached for this group",
+        )
 
         # в БД должно быть ровно 2 проекта, не 3
+        self.assertEqual(Project.objects.filter(group=self.group).count(), 2)
+
+    def test_duplicate_project_returns_project_limit_error(self):
+        Project.objects.create(name="P1", group=self.group)
+        Project.objects.create(name="P2", group=self.group)
+
+        response = self.client.post(
+            "/projects/duplicate/",
+            data=json.dumps(
+                {"project_id": Project.objects.filter(group=self.group).first().id}
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        data = response.json()
+
+        self.assertFalse(data["success"])
+        self.assertEqual(data["code"], "PROJECT_LIMIT_REACHED")
+        self.assertEqual(
+            data["error"],
+            "Project limit reached for this group",
+        )
+
         self.assertEqual(Project.objects.filter(group=self.group).count(), 2)
 
     def test_create_project_does_not_expose_internal_error(self):

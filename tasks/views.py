@@ -301,10 +301,13 @@ def create_project(request):
 
             if projects_count >= group.limit:
                 return JsonResponse(
-                    {"success": False, "error": "Group project limit reached"},
+                    {
+                        "success": False,
+                        "code": "PROJECT_LIMIT_REACHED",
+                        "error": "Project limit reached for this group",
+                    },
                     status=400,
                 )
-
             project = Project.objects.create(
                 name=name,
                 task_limit=task_limit,
@@ -412,6 +415,7 @@ def duplicate_project(request):
                 return JsonResponse(
                     {
                         "success": False,
+                        "code": "PROJECT_LIMIT_REACHED",
                         "error": "Project limit reached for this group",
                     },
                     status=400,
