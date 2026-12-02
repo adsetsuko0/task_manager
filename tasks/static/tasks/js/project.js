@@ -1559,7 +1559,7 @@ function resetGroupBy() {
 
     document.getElementById('groupby-field-select').value = 'none';
     document.getElementById('groupby-value-select').style.display = 'none';
-    document.getElementById('project-groupby-value').textContent = filterValue === '__all__' ? field : `${field}: ${filterValue}`;    document.getElementById('project-groupby-btn').classList.remove('active');
+    document.getElementById('project-groupby-btn').classList.remove('active');
     document.getElementById('project-groupby-dropdown').style.display = 'none';
 
     renderProjectTasks(currentProjectTasks, projectId);

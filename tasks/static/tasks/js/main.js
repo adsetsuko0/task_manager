@@ -199,35 +199,7 @@ function toggleSection(Id) {
 
 
 
-function toggleSpaces(event) {
-    event.stopPropagation();
 
-    const header = event.currentTarget; // .spaces-header
-    const body = document.getElementById('spaces-body');
-    const arrow = document.getElementById('spaces-arrow');
-
-    // ❌ если ещё НЕ активен — НИЧЕГО не открываем
-    if (!spacesActive) {
-        header.classList.add('active');
-        spacesActive = true;
-
-        // гарантированно держим закрытым
-        body.classList.add('hidden');
-        arrow.textContent = '▶';
-        return;
-    }
-
-    // ✅ только если уже активен — разрешаем раскрытие
-    spacesExpanded = !spacesExpanded;
-
-    if (spacesExpanded) {
-        body.classList.remove('hidden');
-        arrow.textContent = '▼';
-    } else {
-        body.classList.add('hidden');
-        arrow.textContent = '▶';
-    }
-}
 
 function handleSpacesClick(event) {
     event.stopPropagation();
@@ -339,7 +311,7 @@ function createGroup() {
         return res.json();
     })
     .then(data => {
-        addGroupToSidebar(data);
+        renderGroup(data);
         closeGroupModal();
         nameInput.value = '';
     })
