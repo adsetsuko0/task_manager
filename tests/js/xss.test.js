@@ -102,7 +102,7 @@ const projectJs = fs.readFileSync(projectJsPath, 'utf8');
 const safeJsPath = path.join(__dirname, '../../tasks/static/tasks/js/safe.js');
 const safeJsSource = fs.readFileSync(safeJsPath, 'utf8');
 
-const userIconMatch = projectJs.match(/^const USER_ICON = `[\s\S]*?^`;/m);
+const userIconMatch = projectJs.match(/^const USER_ICON = (?:'[^'\r\n]*'|"[^"\r\n]*"|`[\s\S]*?`);/m);
 const taskRowStart = projectJs.indexOf('function taskRowHTML(task, projectId) {');
 const taskRowEnd = projectJs.indexOf("\ndocument.addEventListener('click'", taskRowStart);
 

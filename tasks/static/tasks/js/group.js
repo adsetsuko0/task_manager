@@ -1,6 +1,3 @@
-let lastClearedGroup = null;
-let clickCount = 0;
-
 
 
 function updatePageTitle(newTitle) {

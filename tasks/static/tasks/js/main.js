@@ -1,3 +1,24 @@
+/* exported
+    saveAppState,
+    toggleSection,
+    handleSpacesClick,
+    toggleSidebar,
+    addSpace,
+    openGroupModal,
+    createGroup,
+    submitGroup,
+    duplicateGroup,
+    confirmDeleteGroup,
+    addProjectInGroup,
+    submitCreateProject,
+    openMenu,
+    toggleFavourite,
+    openRename,
+    openDelete,
+    closeModal,
+    saveSettings
+*/
+
 const ALERT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 
 let homeContent = null;
@@ -81,7 +102,7 @@ navItems.forEach(item => {
 
 
 let viewButtons = document.querySelectorAll('.view-switch .view-btn');
-const cardsContainer = document.querySelector('.content'); // или контейнер с карточками
+
 
 viewButtons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -199,35 +220,7 @@ function toggleSection(Id) {
 
 
 
-function toggleSpaces(event) {
-    event.stopPropagation();
 
-    const header = event.currentTarget; // .spaces-header
-    const body = document.getElementById('spaces-body');
-    const arrow = document.getElementById('spaces-arrow');
-
-    // ❌ если ещё НЕ активен — НИЧЕГО не открываем
-    if (!spacesActive) {
-        header.classList.add('active');
-        spacesActive = true;
-
-        // гарантированно держим закрытым
-        body.classList.add('hidden');
-        arrow.textContent = '▶';
-        return;
-    }
-
-    // ✅ только если уже активен — разрешаем раскрытие
-    spacesExpanded = !spacesExpanded;
-
-    if (spacesExpanded) {
-        body.classList.remove('hidden');
-        arrow.textContent = '▼';
-    } else {
-        body.classList.add('hidden');
-        arrow.textContent = '▶';
-    }
-}
 
 function handleSpacesClick(event) {
     event.stopPropagation();
@@ -239,7 +232,6 @@ function handleSpacesClick(event) {
     const isActive = nav.classList.contains('active');
     const isExpanded = !body.classList.contains('hidden');
 
-    // 1️⃣ Первый клик — просто активируем
     if (!isActive) {
         document
             .querySelectorAll('.nav-item')
@@ -339,7 +331,7 @@ function createGroup() {
         return res.json();
     })
     .then(data => {
-        addGroupToSidebar(data);
+        renderGroup(data);
         closeGroupModal();
         nameInput.value = '';
     })
